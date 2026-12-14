@@ -13,9 +13,10 @@
         <div class="logo-big"><img src="icons/icon48.png" alt="" aria-hidden="true"></div>
         <div>
           <h1>RTL Free</h1>
-          <p>v1.1.3</p>
+          <p><span data-version></span></p>
         </div>
       </div>
+      <button id="localeBtn" class="btn btn-secondary">English</button>
       <nav class="nav">
         <button class="nav-item active" data-tab="general">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -259,7 +260,7 @@
               <div class="logo-xl"><img src="icons/icon128.png" alt="" aria-hidden="true"></div>
               <div>
                 <h1>RTL Free</h1>
-                <p class="version">الإصدار 1.1.7 · تصميم <a href="https://rtlchat.com" target="_blank" rel="noopener noreferrer">RTLCHAT</a></p>
+                <p class="version"><span data-version></span> · <a href="https://rtlchat.com" target="_blank" rel="noopener noreferrer">RTLCHAT</a></p>
                 <p class="tagline">إضافة خفيفة لإصلاح اتجاه النصوص العربية وتحسين القراءة والكتابة داخل المواقع التي تختار تفعيلها عليها.</p>
               </div>
             </div>
@@ -296,7 +297,7 @@
 
             <article class="about-card">
               <h3>مساحة العمل</h3>
-              <p>لوحة جانبية لمعالجة النصوص العربية ونسخ النتيجة كنص أو HTML بدون إرسال المحتوى لأي خادم.</p>
+              <p>نسخ منسّق وتصدير Word وطباعة PDF. لا تُحفظ المسودة إلا عند طلبك.</p>
             </article>
           </div>
 
@@ -312,6 +313,7 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="locale.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

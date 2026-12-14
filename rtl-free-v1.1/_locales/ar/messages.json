@@ -1,0 +1,20 @@
+{
+  "name": {
+    "message": "RTL Free من RTLChat لضبط العربية في ChatGPT وGemini"
+  },
+  "description": {
+    "message": "اضبط اتجاه العربية في المواقع التي تختارها، ونسّق الردود والجداول والأكواد محليًا وانسخها إلى Word أو صدّرها إلى DOCX وPDF."
+  },
+  "toggle_site": {
+    "message": "تفعيل أو تعطيل الإضافة لهذا الموقع"
+  },
+  "cycle_font": {
+    "message": "تبديل الخط العربي"
+  },
+  "increase_size": {
+    "message": "تكبير الخط"
+  },
+  "decrease_size": {
+    "message": "تصغير الخط"
+  }
+}

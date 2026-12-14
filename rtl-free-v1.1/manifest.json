@@ -1,11 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "RTL Free — إصلاح الاتجاه العربي الاحترافي",
+  "name": "__MSG_name__",
   "short_name": "RTL Free",
-  "version": "1.1.7",
-  "description": "إصلاح اتجاه النصوص العربية على المواقع التي تختار تفعيلها، مع خطوط منتقاة وتحكّم كامل. تصميم: RTLCHAT.",
+  "version": "2.0.0",
+  "description": "__MSG_description__",
   "author": "RTLCHAT",
-
   "permissions": [
     "storage",
     "activeTab",
@@ -13,38 +12,35 @@
     "contextMenus",
     "sidePanel"
   ],
-
   "commands": {
     "toggle-site": {
       "suggested_key": {
         "default": "Alt+Shift+R",
         "mac": "Alt+Shift+R"
       },
-      "description": "تفعيل/تعطيل RTL Free على الموقع الحالي"
+      "description": "__MSG_toggle_site__"
     },
     "cycle-font": {
       "suggested_key": {
         "default": "Alt+Shift+F",
         "mac": "Alt+Shift+F"
       },
-      "description": "تبديل الخط العربي"
+      "description": "__MSG_cycle_font__"
     },
     "increase-size": {
-      "description": "تكبير الخط"
+      "description": "__MSG_increase_size__"
     },
     "decrease-size": {
-      "description": "تصغير الخط"
+      "description": "__MSG_decrease_size__"
     }
   },
-
   "optional_host_permissions": [
     "http://*/*",
     "https://*/*"
   ],
-
   "action": {
     "default_popup": "popup.html",
-    "default_title": "RTL Free — إصلاح الاتجاه العربي",
+    "default_title": "__MSG_name__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -52,24 +48,21 @@
       "128": "icons/icon128.png"
     }
   },
-
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-
   "background": {
     "service_worker": "background.js"
   },
-
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
   },
-
   "side_panel": {
     "default_path": "sidepanel.html"
-  }
+  },
+  "default_locale": "ar"
 }

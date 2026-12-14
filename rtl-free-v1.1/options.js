@@ -89,7 +89,8 @@ function saveSettings() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     chrome.storage.sync.set({ [STORAGE_KEY]: settings }, () => {
-      showToast('تم الحفظ', 'success');
+      if(chrome.runtime.lastError) showToast(tr('تعذّر الحفظ','Unable to save settings'),'error');
+      else showToast('تم الحفظ', 'success');
     });
   }, 250);
 }
@@ -489,8 +490,21 @@ async function importSettings(e) {
     const text = await file.text();
     const data = JSON.parse(text);
     const imported = data.settings || data;
-    settings = { ...DEFAULTS, ...imported };
-    await new Promise(r => chrome.storage.sync.set({ [STORAGE_KEY]: settings }, r));
+    if (!imported || typeof imported!=='object' || Array.isArray(imported)) throw Error();
+    const clean={...DEFAULTS};
+    for(const k of Object.keys(DEFAULTS)){
+      if(!(k in imported)) continue;
+      if(typeof imported[k]!==typeof DEFAULTS[k] || imported[k]===null) throw Error();
+      clean[k]=imported[k];
+    }
+    if(!Array.isArray(clean.enabledSites)||!clean.enabledSites.every(h=>typeof h==='string'&&h.length>0)) throw Error();
+    if(Array.isArray(clean.siteProfiles)||!Object.values(clean.siteProfiles).every(p=>p && typeof p==='object' && !Array.isArray(p))) throw Error();
+    if(!['none','hindi','arabic'].includes(clean.convertNumerals)) throw Error();
+    if(typeof imported.readingMode==='boolean') clean.readingMode=imported.readingMode;
+    if(['auto','rtl','ltr'].includes(imported.inputDirection)) clean.inputDirection=imported.inputDirection;
+    clearTimeout(saveTimer);
+    await chrome.storage.sync.set({[STORAGE_KEY]:clean});
+    settings=clean;
     renderAll();
     showToast('تم الاستيراد بنجاح', 'success');
   } catch (err) {
@@ -500,7 +514,7 @@ async function importSettings(e) {
 }
 
 async function resetAll() {
-  if (!confirm('هل أنت متأكد؟ سيتم حذف جميع الإعدادات والعودة للافتراضي.')) return;
+  if (!confirm(tr('هل أنت متأكد؟ سيتم حذف جميع الإعدادات والعودة للافتراضي.','Clear all preferences and restore defaults?'))) return;
   settings = { ...DEFAULTS };
   await new Promise(r => chrome.storage.sync.set({ [STORAGE_KEY]: settings }, r));
   renderAll();

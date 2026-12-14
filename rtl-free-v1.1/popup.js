@@ -5,7 +5,7 @@
 const STORAGE_KEY = 'rtlfree_settings';
 
 const DEFAULTS = {
-  enabled: true,
+  readingMode:false, inputDirection:'auto',
   autoDetect: true,
   forceRTL: false,
   fontFamily: 'site',
@@ -63,7 +63,8 @@ let settings = { ...DEFAULTS };
 let currentHost = '';
 let currentTab = null;
 let saveTimer = null;
-let applyTimer = null;
+let globalPrefs, scoped=false, pendingSave=false;
+const profileKeys=Object.keys(DEFAULTS).filter(k=>!['enabledSites','siteProfiles'].includes(k));
 
 // ============================================================
 // التهيئة
@@ -72,6 +73,9 @@ let applyTimer = null;
 async function init() {
   await loadSettings();
   await detectCurrentSite();
+  globalPrefs=settings;
+  scoped=!!globalPrefs.siteProfiles[currentHost];
+  useScope();
   bindUI();
   renderAll();
   loadPreviewFont(effectiveFont());
@@ -86,18 +90,35 @@ async function loadSettings() {
   });
 }
 
-function saveSettings() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    chrome.storage.sync.set({ [STORAGE_KEY]: settings }, () => {
-      applyCurrentTabSoon();
-    });
-  }, 120);
+function useScope(){
+  settings={...globalPrefs,...(scoped?globalPrefs.siteProfiles[currentHost]:{})};
+  $('scope').value=scoped?'site':'all';
+  $('resetSite').hidden=!globalPrefs.siteProfiles[currentHost];
 }
-
-async function persistSettings() {
+function saveSettings(){
   clearTimeout(saveTimer);
-  await chrome.storage.sync.set({ [STORAGE_KEY]: settings });
+  pendingSave=true;
+  saveTimer=setTimeout(persistSettings,100);
+}
+window.addEventListener('pagehide',()=>{if(pendingSave) persistSettings();});
+async function persistSettings(){
+  clearTimeout(saveTimer);
+  pendingSave=false;
+  globalPrefs.enabledSites=settings.enabledSites;
+  if(scoped){
+    const profile=Object.fromEntries(profileKeys.filter(k=>settings[k]!==globalPrefs[k]).map(k=>[k,settings[k]]));
+    if(Object.keys(profile).length) globalPrefs.siteProfiles[currentHost]=profile;
+    else delete globalPrefs.siteProfiles[currentHost];
+  }else for(const k of profileKeys) globalPrefs[k]=settings[k];
+  $('resetSite').hidden=!globalPrefs.siteProfiles[currentHost];
+  try {
+    await chrome.storage.sync.set({[STORAGE_KEY]:globalPrefs});
+    $('saveStatus').textContent='';
+    return true;
+  } catch {
+    $('saveStatus').textContent=tr('تعذّر الحفظ. راجع مساحة مزامنة Chrome.','Could not save. Check Chrome sync storage.');
+    return false;
+  }
 }
 
 async function syncContentScripts() {
@@ -106,13 +127,6 @@ async function syncContentScripts() {
   } catch {
     // قد يكون الـ service worker غير متاح لحظيًا؛ سيزامن عند تغيّر التخزين.
   }
-}
-
-function applyCurrentTabSoon() {
-  clearTimeout(applyTimer);
-  applyTimer = setTimeout(() => {
-    applyCurrentTabNow();
-  }, 80);
 }
 
 async function applyCurrentTabNow() {
@@ -128,7 +142,7 @@ async function detectCurrentSite() {
   currentTab = tab || null;
   if (tab?.url) {
     try {
-      currentHost = new URL(tab.url).hostname.toLowerCase();
+      currentHost = currentSiteOrigin() ? new URL(tab.url).hostname.toLowerCase() : '';
     } catch { currentHost = ''; }
   }
 }
@@ -140,6 +154,19 @@ async function detectCurrentSite() {
 function $(id) { return document.getElementById(id); }
 
 function bindUI() {
+  $('scope').onchange=async e=>{
+    const chosen=e.target.value==='site';
+    if(pendingSave) await persistSettings();
+    scoped=chosen; useScope(); renderAll(); loadPreviewFont(effectiveFont());
+  };
+  $('resetSite').onclick=async()=>{
+    clearTimeout(saveTimer);
+    delete globalPrefs.siteProfiles[currentHost];
+    scoped=false;useScope();renderAll();await persistSettings();
+  };
+  for(const k of ['readingMode','autoDetect']) $(k).onchange=e=>{settings[k]=e.target.checked;saveSettings();};
+  $('inputDirection').onchange=e=>{settings.inputDirection=e.target.value;saveSettings();};
+  document.addEventListener('change',()=>{if(pendingSave) persistSettings()});
   $('mainToggle').addEventListener('click', () => {
     toggleCurrentSite();
   });
@@ -235,12 +262,12 @@ function bindUI() {
 
   $('btnRescan')?.addEventListener('click', async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'rtlfree:rescan' }, () => {});
+    if (tab?.id && isSiteActive()) await applyCurrentTabNow();
     flashButton($('btnRescan'));
   });
 
   $('btnWorkspacePanel')?.addEventListener('click', async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab=currentTab;
     try {
       if (chrome.sidePanel?.open && tab?.windowId) {
         await chrome.sidePanel.open({ windowId: tab.windowId });
@@ -267,7 +294,7 @@ function bindUI() {
 function isSiteActive() {
   if (!currentHost) return false;
   return (settings.enabledSites || []).some(p =>
-    currentHost === p || currentHost.endsWith('.' + p)
+    currentHost === p || p.startsWith('*.') && currentHost.endsWith(p.slice(1))
   );
 }
 
@@ -303,7 +330,7 @@ async function toggleCurrentSite() {
   if (set.has(currentHost)) {
     set.delete(currentHost);
     settings.enabledSites = [...set];
-    await persistSettings();
+    if (!await persistSettings()) return;
     await syncContentScripts();
     renderState();
     await applyCurrentTabNow();
@@ -318,7 +345,7 @@ async function toggleCurrentSite() {
   if (title) title.textContent = 'بانتظار السماح من كروم';
   if (sub) sub.textContent = 'وافق على إذن الموقع لتفعيل RTL Free هنا';
 
-  const allowed = await requestSitePermission(origin);
+  const allowed = await requestSitePermission(origin).catch(()=>false);
   if (!allowed) {
     renderState();
     if (sub) sub.textContent = 'لم يتم منح السماح لهذا الموقع';
@@ -327,7 +354,7 @@ async function toggleCurrentSite() {
 
   set.add(currentHost);
   settings.enabledSites = [...set];
-  await persistSettings();
+  if (!await persistSettings()) return;
   await syncContentScripts();
   renderState();
   await applyCurrentTabNow();
@@ -475,6 +502,8 @@ function highlightActiveChip() {
 }
 
 function renderAll() {
+  $('inputDirection').value=settings.inputDirection;
+  for(const k of ['readingMode','autoDetect']) $(k).checked=settings[k];
   renderState();
   $('fontFamily').value = settings.fontFamily;
   if ($('customFontName')) $('customFontName').value = settings.customFontName || '';

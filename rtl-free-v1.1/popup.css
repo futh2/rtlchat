@@ -771,3 +771,8 @@ body.state-on .settings {
 .card:nth-child(3) { animation-delay: 0.06s; }
 .card:nth-child(4) { animation-delay: 0.09s; }
 .card:nth-child(5) { animation-delay: 0.12s; }
+
+#localeBtn{font:inherit;font-size:12px;min-width:32px;padding:5px;color:#b4f6df;border:1px solid #40766d;background:#142c32;border-radius:8px;cursor:pointer}
+.profiles{display:grid;gap:9px}.profiles label{display:flex;gap:9px;align-items:center}.profiles input{accent-color:#24bfa7;width:18px;height:18px}.profiles [hidden],.profiles small:empty{display:none}.profiles small{color:#ffc678}.profiles .chip{justify-self:start}.profiles label[for]{color:#d1edec;font-weight:600}
+html[dir=ltr] body{direction:ltr}.state-on .settings{padding-bottom:15px}.brand-text{min-width:0}.brand-text p{max-width:136px;overflow:hidden;text-overflow:ellipsis}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #7af7dc;outline-offset:2px}

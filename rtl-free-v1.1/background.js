@@ -73,7 +73,7 @@ function hostFromPattern(pattern) {
 function matchesEnabledSite(host, enabledSites = []) {
   return enabledSites.some(site => {
     const clean = String(site || '').trim().toLowerCase().replace(/^\*\./, '').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-    return clean && (host === clean || host.endsWith('.' + clean));
+    return clean && (host === clean || (site.startsWith('*.') && host.endsWith('.' + clean)));
   });
 }
 
@@ -92,66 +92,28 @@ async function grantedOriginsForEnabledSites(settings) {
   }))];
 }
 
-async function syncContentScripts() {
-  if (!chrome.scripting?.getRegisteredContentScripts) return;
-
-  const settings = await getSettings();
-  const origins = await grantedOriginsForEnabledSites(settings);
-  const registered = await chrome.scripting.getRegisteredContentScripts();
-  const managedIds = registered
-    .map(script => script.id)
-    .filter(id => id?.startsWith(SCRIPT_ID_PREFIX));
-
-  if (managedIds.length) {
-    await chrome.scripting.unregisterContentScripts({ ids: managedIds });
-  }
-
-  if (!origins.length) return;
-
-  const scripts = origins.flatMap(origin => ([
-    {
-      id: scriptId('shadow', origin),
-      matches: [origin],
-      js: ['force-open-shadow.js'],
-      runAt: 'document_start',
-      allFrames: true,
-      matchAboutBlank: true,
-      world: 'MAIN',
-      persistAcrossSessions: true
-    },
-    {
-      id: scriptId('content', origin),
-      matches: [origin],
-      js: ['content.js'],
-      css: ['injected.css'],
-      runAt: 'document_start',
-      allFrames: true,
-      matchAboutBlank: true,
-      persistAcrossSessions: true
-    }
-  ]));
-
-  await chrome.scripting.registerContentScripts(scripts);
+let pending=Promise.resolve();
+function syncContentScripts() {
+  pending=pending.catch(()=>{}).then(async()=>{
+    const origins=await grantedOriginsForEnabledSites(await getSettings());
+    const desired=origins.map(origin=>({
+      id:scriptId('content2',origin), matches:[origin], js:['content.js'],
+      runAt:'document_idle',allFrames:true,persistAcrossSessions:true
+    }));
+    const current=await chrome.scripting.getRegisteredContentScripts();
+    const remove=current.filter(s=>s.id.startsWith(SCRIPT_ID_PREFIX) && !desired.some(d=>d.id===s.id)).map(s=>s.id);
+    if(remove.length) await chrome.scripting.unregisterContentScripts({ids:remove});
+    const add=desired.filter(d=>!current.some(s=>s.id===d.id));
+    if(add.length) await chrome.scripting.registerContentScripts(add);
+  });
+  return pending;
 }
-
 async function injectIntoTab(tabId) {
   if (!tabId) return;
   try {
-    await chrome.scripting.executeScript({
-      target: { tabId, allFrames: true },
-      files: ['force-open-shadow.js'],
-      world: 'MAIN'
-    });
-    await chrome.scripting.insertCSS({
-      target: { tabId, allFrames: true },
-      files: ['injected.css']
-    });
-    await chrome.scripting.executeScript({
-      target: { tabId, allFrames: true },
-      files: ['content.js']
-    });
-  } catch (e) {
-    // صفحات المتصفح الداخلية وبعض صفحات المتجر لا تسمح بالحقن.
+    await chrome.scripting.executeScript({target:{tabId,allFrames:true},files:['content.js']});
+  } catch {
+    try {await chrome.scripting.executeScript({target:{tabId},files:['content.js']});} catch {}
   }
 }
 
@@ -171,8 +133,8 @@ async function applyToCurrentTab() {
   const tab = await getActiveTab();
   if (!tab?.id || !originFromUrl(tab.url)) return false;
 
-  await syncContentScripts();
-
+  const prefs=await getSettings();
+  if(!matchesEnabledSite(new URL(tab.url).hostname,prefs.enabledSites)) return true;
   if (await sendTabMessage(tab.id, { type: 'rtlfree:reload' })) {
     return true;
   }
@@ -185,16 +147,19 @@ async function applyToCurrentTab() {
 // إنشاء القائمة السياقية
 // ============================================================
 
-function createContextMenus() {
+async function createContextMenus() {
+  const en=(await chrome.storage.local.get('language')).language==='en';
+  const tr=(ar,eng)=>en?eng:ar;
   chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({id:'rtlfree-selection',title:tr('تنسيق النص المحدد في RTL Free','Format selection in RTL Free'),contexts:['selection']});
     chrome.contextMenus.create({
       id: 'rtlfree-toggle-site',
-      title: 'تفعيل/تعطيل RTL Free على هذا الموقع',
+      title: tr('تفعيل/تعطيل RTL Free على هذا الموقع','Toggle RTL Free on this site'),
       contexts: ['page', 'selection']
     });
     chrome.contextMenus.create({
       id: 'rtlfree-cycle-font',
-      title: 'تبديل الخط العربي',
+      title: tr('تبديل الخط العربي','Change Arabic font'),
       contexts: ['page']
     });
     chrome.contextMenus.create({
@@ -204,17 +169,17 @@ function createContextMenus() {
     });
     chrome.contextMenus.create({
       id: 'rtlfree-increase',
-      title: 'تكبير الخط',
+      title: tr('تكبير الخط','Increase font size'),
       contexts: ['page']
     });
     chrome.contextMenus.create({
       id: 'rtlfree-decrease',
-      title: 'تصغير الخط',
+      title: tr('تصغير الخط','Decrease font size'),
       contexts: ['page']
     });
     chrome.contextMenus.create({
       id: 'rtlfree-reset-size',
-      title: 'إعادة الحجم الافتراضي',
+      title: tr('إعادة الحجم الافتراضي','Reset font size'),
       contexts: ['page']
     });
     chrome.contextMenus.create({
@@ -224,7 +189,7 @@ function createContextMenus() {
     });
     chrome.contextMenus.create({
       id: 'rtlfree-options',
-      title: 'الإعدادات المتقدمة',
+      title: tr('الإعدادات المتقدمة','Advanced settings'),
       contexts: ['page']
     });
   });
@@ -234,7 +199,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   createContextMenus();
   await syncContentScripts();
   if (details.reason === 'install') {
-    await saveSettings(DEFAULTS);
     chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome=1') });
   }
 });
@@ -249,8 +213,13 @@ chrome.runtime.onStartup.addListener(async () => {
 // ============================================================
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  const settings = await getSettings();
-
+  if(info.menuItemId==='rtlfree-selection' && info.selectionText) {
+    const page=await chrome.tabs.create({url:'about:blank'});
+    const k='selection:'+page.id;
+    await chrome.storage.session.set({[k]:info.selectionText});
+    await chrome.tabs.update(page.id,{url:chrome.runtime.getURL('sidepanel.html#selection')});
+    return;
+  }
   switch (info.menuItemId) {
     case 'rtlfree-toggle-site':
       await toggleSite();
@@ -286,7 +255,7 @@ chrome.commands.onCommand.addListener(async (command) => {
     case 'toggle-site': {
       await toggleSite();
       const settings = await getSettings();
-      const nowActive = (settings.enabledSites || []).some(d => host === d || host.endsWith('.' + d));
+      const nowActive = matchesEnabledSite(host,settings.enabledSites);
       await showToast(nowActive ? `RTL Free مُفعَّل على ${host}` : `RTL Free مُعطَّل على ${host}`);
       break;
     }
@@ -334,33 +303,18 @@ async function toggleSite() {
   await updateBadge();
 }
 
-async function cycleFont() {
-  const settings = await getSettings();
-  const idx = FONT_CYCLE.indexOf(settings.fontFamily);
-  const next = FONT_CYCLE[(idx + 1) % FONT_CYCLE.length];
-  await saveSettings({ ...settings, fontFamily: next });
-  await showToast(`الخط: ${next}`);
+async function changeAppearance(key,fn) {
+  const host=await getActiveHost();
+  const settings=await getSettings();
+  const profile=settings.siteProfiles?.[host];
+  const value=fn(profile?.[key] ?? settings[key]);
+  (profile||settings)[key]=value;
+  await saveSettings(settings);
+  await showToast(key==='fontSize'?value+'%':value);
 }
-
-async function changeSize(delta) {
-  const settings = await getSettings();
-  const size = Math.max(60, Math.min(200, settings.fontSize + delta));
-  await saveSettings({ ...settings, fontSize: size });
-  await showToast(`الحجم: ${size}%`);
-}
-
-async function setSize(size) {
-  const settings = await getSettings();
-  await saveSettings({ ...settings, fontSize: size });
-  await showToast(`الحجم: ${size}%`);
-}
-
-async function toggleForceRTL() {
-  const settings = await getSettings();
-  const forceRTL = !settings.forceRTL;
-  await saveSettings({ ...settings, forceRTL });
-  await showToast(forceRTL ? 'تم فرض RTL' : 'تم إلغاء فرض RTL');
-}
+const cycleFont=()=>changeAppearance('fontFamily',f=>FONT_CYCLE[(FONT_CYCLE.indexOf(f)+1)%FONT_CYCLE.length]);
+const changeSize=delta=>changeAppearance('fontSize',size=>Math.max(60,Math.min(200,size+delta)));
+const setSize=size=>changeAppearance('fontSize',()=>size);
 
 async function showToast(text) {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -404,7 +358,7 @@ async function updateBadge(tabId) {
     let host;
     try { host = new URL(tab.url).hostname.toLowerCase(); } catch { continue; }
 
-    const active = (settings.enabledSites || []).some(d => host === d || host.endsWith('.' + d));
+    const active = matchesEnabledSite(host,settings.enabledSites);
 
     const badge = active ? 'ON' : '';
     const color = active ? '#14b8a6' : '#334155';
@@ -416,14 +370,18 @@ async function updateBadge(tabId) {
   }
 }
 
+chrome.tabs.onRemoved.addListener(id=>chrome.storage.session.remove('selection:'+id));
+chrome.permissions.onRemoved.addListener(()=>syncContentScripts());
+chrome.permissions.onAdded.addListener(()=>syncContentScripts());
 chrome.tabs.onActivated.addListener(({ tabId }) => updateBadge(tabId));
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status === 'complete') updateBadge(tabId);
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area==='local' && changes.language) createContextMenus();
   if (area === 'sync' && changes[STORAGE_KEY]) {
-    syncContentScripts().catch(() => {});
+    if(JSON.stringify(changes[STORAGE_KEY].oldValue?.enabledSites)!==JSON.stringify(changes[STORAGE_KEY].newValue?.enabledSites)) syncContentScripts().catch(console.error);
     updateBadge();
   }
 });
@@ -434,6 +392,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg?.type) return;
+  if(msg.type==='rtlfree:selection' && sender.url?.split('#')[0]===chrome.runtime.getURL('sidepanel.html') && sender.tab?.id) {
+    const k='selection:'+sender.tab.id;
+    chrome.storage.session.get(k).then(data=>{sendResponse({text:data[k]});return chrome.storage.session.remove(k);});
+    return true;
+  }
   if (msg.type === 'rtlfree:open-options') {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });

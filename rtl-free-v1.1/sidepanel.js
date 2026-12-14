@@ -1,143 +1,109 @@
 (() => {
-  'use strict';
-
-  const input = document.getElementById('input');
-  const output = document.getElementById('output');
-  const count = document.getElementById('count');
-  const status = document.getElementById('status');
-  const pasteBtn = document.getElementById('pasteBtn');
-  const clearBtn = document.getElementById('clearBtn');
-  const copyTextBtn = document.getElementById('copyText');
-  const copyHtmlBtn = document.getElementById('copyHtml');
-  const toast = document.getElementById('toast');
-
-  let mode = 'smart';
-  let html = '';
-
-  function hasArabic(text) {
-    const arabic = text.match(/[\u0600-\u06FF]/g);
-    const letters = text.match(/[\u0600-\u06FFA-Za-z]/g);
-    return !!arabic && !!letters && arabic.length / letters.length > 0.22;
+  const $=id=>document.getElementById(id);
+  const input=$('input'), output=$('output'), box=input.closest('.workbox');
+  const en=document.documentElement.lang==='en', t=(ar,english)=>en?english:ar;
+  const draftKey='rtlchat-draft-v2';
+  let mode='smart', timer, toastTimer;
+  if(en) {
+    for(const el of box.querySelectorAll('[data-en]')) el.textContent=el.dataset.en;
+    input.placeholder='Paste a reply or Markdown here…';
   }
-
-  function escapeHtml(text) {
-    return text
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#039;');
+  function notice(text) {
+    $('toast').textContent=text;
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>$('toast').textContent='',3500);
   }
-
-  function isCodeLine(line) {
-    const text = line.trim();
-    if (!text) return false;
-    const heads = ['npm', 'yarn', 'pnpm', 'git', 'node', 'python', 'pip', 'const ', 'let ', 'var ', 'function ', 'return ', 'import ', 'export ', 'http://', 'https://'];
-    return heads.some(head => text.startsWith(head)) || /[{}<>;=]/.test(text);
-  }
-
-  function toHtml(text) {
-    const blocks = [];
-    let textBuf = [];
-    let codeBuf = [];
-
-    const flushText = () => {
-      if (textBuf.join('').trim()) blocks.push({ type: 'text', value: textBuf.join('\n').trim() });
-      textBuf = [];
-    };
-    const flushCode = () => {
-      if (codeBuf.join('').trim()) blocks.push({ type: 'code', value: codeBuf.join('\n').trimEnd() });
-      codeBuf = [];
-    };
-
-    for (const line of text.split('\n')) {
-      if (isCodeLine(line)) {
-        flushText();
-        codeBuf.push(line);
-      } else if (!line.trim()) {
-        flushText();
-        flushCode();
-      } else {
-        flushCode();
-        textBuf.push(line);
-      }
-    }
-
-    flushText();
-    flushCode();
-
-    return blocks.map(block => {
-      if (block.type === 'code') return `<pre><code>${escapeHtml(block.value)}</code></pre>`;
-      const dir = mode === 'rtl' ? 'rtl' : mode === 'ltr' ? 'ltr' : hasArabic(block.value) ? 'rtl' : 'ltr';
-      const align = dir === 'rtl' ? 'right' : 'left';
-      return `<p class="p" dir="${dir}" style="text-align:${align}">${escapeHtml(block.value)}</p>`;
-    }).join('');
-  }
-
-  function render() {
-    const text = input.value || '';
-    count.textContent = `${text.length} حرف`;
-
-    if (!text.trim()) {
-      output.innerHTML = '';
-      html = '';
-      status.textContent = 'بانتظار النص...';
-      copyTextBtn.disabled = true;
-      copyHtmlBtn.disabled = true;
-      return;
-    }
-
-    html = toHtml(text);
-    output.innerHTML = html;
-    status.textContent = 'جاهز للنسخ';
-    copyTextBtn.disabled = false;
-    copyHtmlBtn.disabled = false;
-  }
-
-  function clearWorkspace() {
-    if (!input) return;
-    input.value = '';
-    render();
-    showToast('تم مسح مساحة العمل');
-    input.focus();
-  }
-
-  function showToast(message) {
-    toast.textContent = message;
-    toast.classList.add('show');
-    clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => toast.classList.remove('show'), 1800);
-  }
-
-  async function copy(text, message) {
+  function update() {
+    clearTimeout(timer);
+    const s=input.value;
+    let ready=!!s.trim();
+    $('count').textContent=s.length+t(' حرف',' characters');
+    output.replaceChildren();
     try {
-      await navigator.clipboard.writeText(text);
-      showToast(message);
-    } catch (error) {
-      showToast('تعذر النسخ');
+      if(ready) output.append(RTLFormat.render(s,mode,$('cleanup').checked));
+      $('status').textContent=ready?t('جاهز للنسخ','Ready to copy'):t('بانتظار النص','Waiting for text');
+    } catch {
+      ready=false;
+      $('status').textContent=t('تعذّر التنسيق. جرّب مقطعًا أقصر.','Formatting failed. Try a shorter selection.');
     }
+    for(const b of box.querySelectorAll('[data-result]')) b.disabled=!ready;
   }
-
-  document.querySelectorAll('.mode').forEach(button => {
-    button.addEventListener('click', () => {
-      document.querySelectorAll('.mode').forEach(item => item.classList.toggle('active', item === button));
-      mode = button.dataset.mode || 'smart';
-      render();
+  function fill(text) {
+    if(input.value && input.value!==text && !confirm(t('استبدال النص الحالي؟','Replace current text?'))) return;
+    input.value=text; update();
+  }
+  function draftState() {
+    let saved=false;
+    try { saved=localStorage.getItem(draftKey)!==null; } catch {}
+    $('deleteDraft').disabled=$('restoreDraft').disabled=!saved;
+  }
+  for(const id of ['saveDraft','deleteDraft','restoreDraft']) $(id).onclick=()=>{
+    try {
+      if(id==='saveDraft') localStorage.setItem(draftKey,input.value);
+      if(id==='deleteDraft') localStorage.removeItem(draftKey);
+      if(id==='restoreDraft') fill(localStorage.getItem(draftKey)||'');
+      draftState();
+      notice(id==='deleteDraft'?t('حُذفت المسودة','Draft deleted'):id==='saveDraft'?t('حُفظت على هذا الجهاز','Saved on this device'):t('راجِع النص الحالي','Check your text'));
+    } catch {notice(t('التخزين المحلي غير متاح','Local storage is unavailable'));}
+  };
+  window.addEventListener('storage',draftState);
+  input.addEventListener('input',()=>{
+    clearTimeout(timer);
+    if(input.value.length<12000) return update();
+    for(const b of box.querySelectorAll('[data-result]')) b.disabled=true;
+    $('status').textContent=t('جارٍ التنسيق…','Formatting…');
+    timer=setTimeout(update,180);
+  });
+  $('cleanup').onchange=update;
+  for(const b of box.querySelectorAll('[data-mode]')) b.onclick=()=>{
+    mode=b.dataset.mode;
+    for(const item of box.querySelectorAll('[data-mode]')) item.setAttribute('aria-pressed',String(item===b));
+    update();
+  };
+  $('pasteBtn').onclick=async()=>{
+    try {fill(await navigator.clipboard.readText());} catch {input.focus();notice(t('استخدم أمر اللصق في جهازك','Use your device’s Paste command'));}
+  };
+  $('clearBtn').onclick=()=>{input.value=''; update(); input.focus();};
+  $('sample').onclick=()=>fill('## تقرير الأسبوع\n\nافتح **Settings** ثم اختر الإصدار v2.1.\nPrice = 100 SAR\n\n| البند | العدد |\n| --- | --- |\n| الطلبات | 42 |\n| المراجعات | 12 |\n\nمساحة الدائرة $A = \\pi r^2$\n\n~~~js\nconst total = 42;\n~~~');
+  const blob=(data,type)=>new Blob([data],{type});
+  async function copy(kind) {
+    const text=RTLFormat.plain(output), html=RTLFormat.printable(output);
+    try {
+      if (kind==='rich') {
+        if(!window.ClipboardItem||!navigator.clipboard?.write) {
+          await navigator.clipboard.writeText(text);
+          notice(t('المتصفح يدعم نسخ النص العادي فقط','Plain text copied. Rich clipboard unavailable.'));
+          return;
+        }
+        await navigator.clipboard.write([new ClipboardItem({'text/html':blob(html,'text/html'),'text/plain':blob(text,'text/plain')})]);
+      } else await navigator.clipboard.writeText(kind==='html'?html:text);
+      notice(kind==='rich'?t('تم النسخ بالتنسيق','Formatted copy ready'):t('تم النسخ','Copied'));
+    } catch {notice(t('تعذّر النسخ. حدّد النص وانسخه يدويًا.','Select the preview and copy manually.'));}
+  }
+  $('copyHtml').onclick=()=>copy('html');
+  $('copyText').onclick=()=>copy('plain');
+  $('copyRich').onclick=()=>copy('rich');
+  $('downloadWord').onclick=()=>{
+    try {
+      const url=URL.createObjectURL(blob(RTLDocx.create(output),'application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
+      const a=document.createElement('a');
+      a.href=url; a.download='RTLChat.docx'; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    } catch {notice(t('تعذّر تصدير الملف','Export failed'));}
+  };
+  $('printPdf').onclick=()=>window.print();
+  document.addEventListener('keydown',e=>{if(e.key==='Escape' && box.classList.contains('focus-mode')) $('expand').click();});
+  $('expand').onclick=()=>{
+    const focused=box.classList.toggle('focus-mode');
+    $('expand').setAttribute('aria-pressed',String(focused));
+    $('expand').textContent=focused?t('عودة','Exit focus'):t('وضع التركيز','Focus mode');
+    document.body.classList.toggle('editor-open',focused);
+  };
+  // A selection is delivered to this one tab by the extension, without URL parameters.
+  if(location.protocol==='chrome-extension:' && location.hash==='#selection') {
+    chrome.runtime.sendMessage({type:'rtlfree:selection'}).then(r=>{
+      if(r?.text) {input.value=r.text;update();}
     });
-  });
-
-  input.addEventListener('input', render);
-  clearBtn?.addEventListener('click', clearWorkspace);
-  pasteBtn.addEventListener('click', async () => {
-    try {
-      input.value = await navigator.clipboard.readText();
-      render();
-    } catch (error) {
-      showToast('الصق يدويًا باستخدام Ctrl+V');
-    }
-  });
-  copyTextBtn.addEventListener('click', () => copy(output.innerText.trim(), 'تم نسخ النص'));
-  copyHtmlBtn.addEventListener('click', () => copy(html, 'تم نسخ HTML'));
-
-  render();
+  }
+  draftState(); update();
 })();

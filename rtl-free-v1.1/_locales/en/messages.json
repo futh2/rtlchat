@@ -1,0 +1,20 @@
+{
+  "name": {
+    "message": "RTL Free by RTLChat – Arabic RTL for ChatGPT & Gemini"
+  },
+  "description": {
+    "message": "Read and write Arabic on sites you choose. Format mixed text, Markdown, tables and code locally, copy to Word and export DOCX or print to PDF."
+  },
+  "toggle_site": {
+    "message": "Toggle RTL Free on this site"
+  },
+  "cycle_font": {
+    "message": "Change Arabic font"
+  },
+  "increase_size": {
+    "message": "Increase text size"
+  },
+  "decrease_size": {
+    "message": "Decrease text size"
+  }
+}

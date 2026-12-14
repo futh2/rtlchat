@@ -1,63 +1,51 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RTLChat — مساحة العمل</title>
-  <link rel="stylesheet" href="sidepanel.css">
-</head>
-<body>
-  <main class="workspace">
-    <header class="topbar">
-      <div class="brand">
-        <img src="icons/icon48.png" alt="" aria-hidden="true">
-        <div>
-          <h1>مساحة العمل</h1>
-          <p>تنسيق النصوص العربية محليًا</p>
-        </div>
-      </div>
-      <button id="clearBtn" class="icon-btn" type="button" title="مسح النص والنتيجة" aria-label="مسح النص والنتيجة">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 6h18"/>
-          <path d="M8 6V4h8v2"/>
-          <path d="m19 6-1 14H6L5 6"/>
-        </svg>
-      </button>
-    </header>
-
-    <section class="modebar" aria-label="وضع الاتجاه">
-      <button class="mode active" data-mode="smart">ذكي</button>
-      <button class="mode" data-mode="rtl">RTL</button>
-      <button class="mode" data-mode="ltr">LTR</button>
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RTL Free · RTLChat</title><link rel="stylesheet" href="vendor/katex.css"><link rel="stylesheet" href="sidepanel.css">
+</head><body class="side">
+<header><img src="icons/icon48.png" alt="" width="36" height="36"><b>RTL Free</b><a href="https://rtlchat.com/" target="_blank" rel="noopener">RTLChat</a><button id="localeBtn">English</button></header>
+<main><div class="workbox" data-rtlchat-workspace>
+  <div class="wcontrols">
+    <div class="wgroup" role="group" aria-label="Direction">
+      <button class="mode" data-mode="smart" aria-pressed="true" data-en="Auto">تلقائي</button>
+      <button class="mode" data-mode="rtl" aria-pressed="false">RTL</button>
+      <button class="mode" data-mode="ltr" aria-pressed="false">LTR</button>
+    </div>
+    <label class="wcheck"><input type="checkbox" id="cleanup" checked> <span data-en="Remove chat labels">إزالة اسم المساعد</span></label>
+    <button id="sample" data-en="Try an example">تجربة مثال</button>
+    <button id="expand" aria-pressed="false" data-en="Focus mode">وضع التركيز</button>
+  </div>
+  <div class="wpanes">
+    <section class="wpane">
+      <div class="whead"><label for="input" data-en="Original text">النص الأصلي</label><button id="pasteBtn" data-en="Paste">لصق</button><button id="clearBtn" data-en="Clear">مسح</button></div>
+      <textarea dir="auto" id="input" spellcheck="false" placeholder="الصق نصًا أو ردًا من المحادثة هنا…"></textarea>
+      <div class="wfoot"><span id="count"></span><span data-en="Processed on your device">المعالجة على جهازك</span></div>
     </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <strong>النص الأصلي</strong>
-        <button id="pasteBtn" class="mini-btn">لصق</button>
-      </div>
-      <textarea id="input" placeholder="الصق النص هنا..."></textarea>
-      <div class="panel-foot">
-        <span id="count">0 حرف</span>
-      </div>
+    <section class="wpane">
+      <div class="whead"><strong data-en="Preview">المعاينة</strong><button class="wprimary" id="copyRich" data-result data-en="Copy formatted">نسخ منسّق</button></div>
+      <div id="output" tabindex="0" class="woutput" role="region" aria-label="Preview"></div>
+      <div class="wfoot"><span id="status" role="status"></span></div>
     </section>
-
-    <section class="panel output-panel">
-      <div class="panel-head">
-        <strong>النتيجة</strong>
-        <div class="actions">
-          <button id="copyText" class="mini-btn primary" disabled>نسخ</button>
-          <button id="copyHtml" class="mini-btn" disabled>HTML</button>
-        </div>
-      </div>
-      <div id="output" class="output" aria-live="polite"></div>
-      <div class="panel-foot">
-        <span id="status">بانتظار النص...</span>
-      </div>
-    </section>
-  </main>
-
-  <div id="toast" class="toast"></div>
-  <script src="sidepanel.js"></script>
-</body>
-</html>
+  </div>
+  <div class="wcontrols wexport">
+    <button id="copyText" data-result data-en="Copy plain text">نسخ النص</button>
+    <button id="copyHtml" data-result data-en="Copy HTML">نسخ HTML</button>
+    <button id="downloadWord" data-result data-en="Download Word">تنزيل Word</button>
+    <button id="printPdf" data-result data-en="Print / Save PDF">طباعة أو حفظ PDF</button>
+    <details class="wdrafts"><summary data-en="Local draft">مسودة محلية</summary>
+      <p data-en="This device keeps one draft until deleted. Saving replaces it.">يُحفظ نص واحد على هذا الجهاز حتى تحذفه. الحفظ يستبدل المسودة السابقة.</p>
+      <button id="saveDraft" data-result data-en="Save">حفظ</button>
+      <button id="restoreDraft" data-en="Restore">استعادة</button>
+      <button id="deleteDraft" data-en="Delete">حذف</button>
+    </details>
+  </div>
+  <p class="whint" data-en="Word supports common equations. Complex formulas and clipboard copies retain LaTeX. Print to PDF for the preview layout.">يدعم Word المعادلات الشائعة، وتبقى المعادلات المعقدة والنسخ بصيغة LaTeX. استخدم PDF للحفاظ على شكل المعاينة.</p>
+  <div id="toast" class="wtoast" role="status"></div>
+</div></main>
+<script src="locale.js"></script><script src="vendor/marked.js"></script>
+<script src="vendor/purify.js"></script>
+<script src="vendor/katex.js"></script>
+<script src="vendor/fflate.js"></script>
+<script src="formatter.js"></script>
+<script src="docx.js"></script>
+<script src="sidepanel.js"></script></body></html>

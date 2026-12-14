@@ -16,7 +16,7 @@
           <p id="currentSite">—</p>
         </div>
       </div>
-      <div class="header-tools">
+      <div class="header-tools"><button id="localeBtn">EN</button>
         <button class="icon-btn" id="btnWorkspacePanel" title="فتح مساحة العمل الجانبية" aria-label="فتح مساحة العمل الجانبية">
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="16" rx="2"/>
@@ -64,6 +64,17 @@
 
     <!-- ============ الإعدادات (تظهر عند التفعيل) ============ -->
     <div class="settings" id="settingsWrap">
+      <section class="card profiles">
+        <label for="scope">تطبيق التغييرات على</label>
+        <select class="select" id="scope"><option value="all">الإعدادات العامة</option><option value="site">هذا الموقع فقط</option></select>
+        <button type="button" class="chip" id="resetSite">إلغاء تخصيص الموقع</button>
+        <label><input type="checkbox" id="readingMode"> قراءة مريحة للردود الطويلة</label>
+        <label><input type="checkbox" id="autoDetect"> كشف الاتجاه تلقائيًا</label>
+        <label><input type="checkbox" id="fixInputs"> ضبط حقول الكتابة</label>
+        <label for="inputDirection">اتجاه الكتابة</label>
+        <select class="select" id="inputDirection"><option value="auto">تلقائي</option><option value="rtl">RTL</option><option value="ltr">LTR</option></select>
+        <small id="saveStatus" role="status"></small>
+      </section>
 
       <section class="card">
         <div class="card-header">
@@ -109,7 +120,7 @@
           <h3>حجم الخط</h3>
           <span class="value" id="fontSizeVal">100%</span>
         </div>
-        <input type="range" id="fontSize" min="70" max="180" step="5" value="100" class="range">
+        <input type="range" id="fontSize" min="60" max="200" step="5" value="100" class="range">
         <div class="quick-sizes">
           <button class="size-btn" data-size="85">ص</button>
           <button class="size-btn" data-size="100">عادي</button>
@@ -191,10 +202,11 @@
     <footer class="footer">
       <span class="designed-by">تصميم: <a href="https://rtlchat.com" target="_blank" rel="noopener noreferrer"><strong>RTLCHAT</strong></a></span>
       <span class="dot"></span>
-      <span title="اختصار: Alt+Shift+R للتفعيل/التعطيل · Alt+Shift+F لتبديل الخط">v1.1.7 · ⌨</span>
+      <span title="اختصار: Alt+Shift+R للتفعيل/التعطيل · Alt+Shift+F لتبديل الخط"><span data-version></span> · ⌨</span>
     </footer>
   </div>
 
+  <script src="locale.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

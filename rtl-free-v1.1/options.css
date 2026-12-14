@@ -1013,3 +1013,5 @@ kbd {
     padding: 18px;
   }
 }
+
+html[dir=ltr] body{direction:ltr}html[dir=ltr] .nav-item{text-align:left}#localeBtn{margin:8px auto;display:block}
