@@ -76,4 +76,4 @@ Software developer interested in cloud applications and artificial intelligence.
 
 ## Version
 
-Current extension version: `1.1.7`
+Current extension version: `2.0.0`
